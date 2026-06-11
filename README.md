@@ -23,7 +23,7 @@ El análisis resuelve el desafío de la fragmentación de datos turísticos medi
 
 ## 🚀 Despliegue Interactivo
 El modelo analítico se encuentra en producción y puede ser explorado de manera visual e interactiva en el siguiente cuadro de mando:
-**[Insertar aquí el enlace de tu mapa publicado, ej: https://tu-usuario.github.io/madrid-turismo-clustering/]**
+**[(https://di-jorge-pega.github.io/madrid-turismo-clustering/)]**
 
 ## 📝 Autoría y Contexto Académico
 Proyecto desarrollado por **Jorge Andrés Pérez Gamboa** como parte de la Actividad de Análisis Libre de un Catálogo de Datos, implementando técnicas avanzadas de Inteligencia Artificial para la resolución de un problema de inteligencia de negocio (*Business Intelligence*).
