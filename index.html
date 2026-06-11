@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Madrid Love Map - Inteligencia Turística</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+/* ── TOKENS ── */
+:root {
+  --white:      #FFFFFF;
+  --bg:         #F5F6F8;
+  --surface:    #FFFFFF;
+  --border:     #E4E7EC;
+  --border-mid: #CBD2DA;
+  --text-pri:   #111827;
+  --text-sec:   #4B5563;
+  --text-ter:   #9CA3AF;
+  --red:        #E63946;
+  --red-light:  #FEE9EA;
+  --blue:       #2563EB;
+  --blue-light: #EFF6FF;
+  --teal:       #0D9488;
+  --teal-light: #F0FDFA;
+  --amber:      #D97706;
+  --amber-light:#FFFBEB;
+  --purple:     #7C3AED;
+  --purple-light:#F5F3FF;
+  --green:      #16A34A;
+  --green-light:#F0FDF4;
+  --pink:       #DB2777;
+  --pink-light: #FDF2F8;
+  --slate:      #475569;
+  --slate-light:#F8FAFC;
+  --radius-sm:  4px;
+  --radius:     8px;
+  --radius-lg:  12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text-pri);overflow:hidden}
+
+/* ── TOPBAR ── */
+#topbar{
+  height:56px;background:var(--white);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;position:relative;z-index:900;flex-shrink:0;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{width:32px;height:32px;background:var(--red);border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.brand-icon svg{width:18px;height:18px;fill:white}
+.brand-name{font-size:15px;font-weight:800;color:var(--text-pri);letter-spacing:-0.3px}
+.brand-name span{color:var(--red)}
+.brand-sub{font-size:11px;font-weight:400;color:var(--text-ter);margin-top:1px}
+.topbar-stats{display:flex;align-items:center;gap:4px}
+.ts-item{display:flex;align-items:center;gap:6px;padding:6px 12px;
+  border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--border)}
+.ts-num{font-size:13px;font-weight:700;color:var(--text-pri)}
+.ts-lbl{font-size:11px;color:var(--text-ter);font-weight:500}
+.ts-div{width:1px;height:20px;background:var(--border);margin:0 4px}
+
+/* ── LAYOUT ── */
+#body{display:flex;height:calc(100vh - 56px)}
+#map-wrap{flex:1;position:relative}
+#map{width:100%;height:100%}
+
+/* ── SIDEBAR ── */
+#sidebar{
+  width:300px;flex-shrink:0;background:var(--white);
+  border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;
+}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--white)}
+.tab{
+  flex:1;padding:12px 0;font-size:11.5px;font-weight:600;text-transform:uppercase;
+  letter-spacing:.6px;cursor:pointer;border:none;background:transparent;
+  color:var(--text-ter);border-bottom:2px solid transparent;transition:.15s;
+}
+.tab.on{color:var(--red);border-bottom-color:var(--red)}
+.tab:hover:not(.on){color:var(--text-sec)}
+.pane{flex:1;overflow-y:auto;padding:16px}
+.pane::-webkit-scrollbar{width:4px}
+.pane::-webkit-scrollbar-thumb{background:var(--border-mid);border-radius:2px}
+
+/* ── FILTER PILLS ── */
+.filter-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--text-ter);margin:16px 0 8px}
+.filter-label:first-child{margin-top:0}
+.pills{display:flex;flex-wrap:wrap;gap:5px}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 10px;
+  border-radius:20px;font-size:11.5px;font-weight:600;cursor:pointer;
+  border:1.5px solid var(--border);background:var(--white);color:var(--text-sec);
+  transition:.12s;user-select:none;
+}
+.pill.on{border-color:currentColor}
+.pill svg{width:13px;height:13px;flex-shrink:0}
+.pill-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* slider */
+.slider-wrap{padding:4px 0 2px}
+input[type=range]{
+  width:100%;-webkit-appearance:none;height:4px;border-radius:2px;
+  background:var(--border);outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:var(--red);border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.18);
+}
+.slider-ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-ter);margin-top:4px}
+#ipr-val{color:var(--red);font-weight:700}
+
+/* ── RANK LIST ── */
+.rank-item{
+  padding:10px 12px;border-radius:var(--radius);border:1.5px solid var(--border);
+  margin-bottom:6px;cursor:pointer;transition:.12s;background:var(--white);
+}
+.rank-item:hover{border-color:var(--border-mid);background:var(--slate-light)}
+.rank-item.sel{border-color:var(--red);background:var(--red-light)}
+.ri-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.ri-name{font-size:12.5px;font-weight:700;color:var(--text-pri);flex:1;margin-right:8px}
+.ri-ipr{font-size:18px;font-weight:800;color:var(--red);line-height:1}
+.ri-bar-bg{height:3px;background:var(--border);border-radius:2px;margin-bottom:5px}
+.ri-bar{height:3px;border-radius:2px;background:var(--red)}
+.ri-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ri-tag{
+  display:inline-flex;align-items:center;gap:3px;padding:2px 7px;
+  border-radius:20px;font-size:10px;font-weight:700;
+}
+.ri-tag svg{width:10px;height:10px}
+
+/* ── DETAIL ── */
+.det-header{margin-bottom:14px}
+.det-title{font-size:16px;font-weight:800;color:var(--text-pri);line-height:1.3;margin-bottom:5px}
+.det-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+.det-tag svg{width:12px;height:12px}
+.ipr-card{
+  border:1.5px solid var(--red);border-radius:var(--radius-lg);
+  background:var(--red-light);padding:16px;text-align:center;margin-bottom:14px;
+}
+.ipr-num{font-size:52px;font-weight:800;color:var(--red);line-height:1;letter-spacing:-2px}
+.ipr-sub{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1.2px;color:var(--red);opacity:.7;margin-top:3px}
+.ipr-formula{
+  margin-top:10px;font-size:10px;color:var(--text-ter);
+  background:var(--white);border-radius:var(--radius-sm);padding:6px 8px;border:1px solid var(--border);
+}
+.metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px}
+.met{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:9px 8px;text-align:center}
+.met-val{font-size:15px;font-weight:700;color:var(--text-pri)}
+.met-lbl{font-size:9.5px;font-weight:500;color:var(--text-ter);margin-top:2px;line-height:1.3}
+.det-section{margin-bottom:14px}
+.det-section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--text-ter);margin-bottom:8px;display:flex;align-items:center;gap:5px}
+.det-section-title svg{width:11px;height:11px}
+.bar-row{margin-bottom:6px}
+.bar-top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;color:var(--text-sec);font-weight:500}
+.bar-bg{height:5px;background:var(--border);border-radius:3px}
+.bar-fill{height:5px;border-radius:3px;transition:.3s}
+.clase-block{display:flex;gap:4px;margin-bottom:4px}
+.clase-seg{height:8px;border-radius:2px;transition:.3s}
+.clase-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.cl-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text-sec)}
+.cl-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.cluster-card{
+  border-radius:var(--radius);padding:10px 12px;border:1.5px solid;margin-top:2px;
+}
+.cl-name{font-size:12px;font-weight:700;margin-bottom:2px}
+.cl-desc{font-size:10.5px;color:var(--text-sec);line-height:1.5}
+.no-sel{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;text-align:center;padding:20px;gap:10px;color:var(--text-ter);
+}
+.no-sel svg{width:40px;height:40px;opacity:.35}
+.no-sel p{font-size:13px;font-weight:500;line-height:1.6}
+
+/* ── POPUP ── */
+.leaflet-popup-content-wrapper{
+  background:var(--white);border:1.5px solid var(--border);
+  border-radius:var(--radius-lg) !important;
+  box-shadow:0 4px 24px rgba(0,0,0,.1) !important;
+  padding:0 !important;
+}
+.leaflet-popup-tip-container{display:none}
+.leaflet-popup-content{margin:0 !important;min-width:210px}
+.pop{padding:14px 16px}
+.pop-name{font-size:13px;font-weight:700;color:var(--text-pri);margin-bottom:4px}
+.pop-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;
+  border-radius:20px;font-size:10px;font-weight:700;margin-bottom:10px}
+.pop-ipr-row{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+.pop-ipr-num{font-size:36px;font-weight:800;color:var(--red);line-height:1;letter-spacing:-1.5px}
+.pop-ipr-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text-ter)}
+.pop-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px}
+.pop-table td{padding:3px 0;color:var(--text-sec)}
+.pop-table td:last-child{text-align:right;font-weight:600;color:var(--text-pri)}
+.pop-table tr{border-bottom:1px solid var(--border)}
+.pop-table tr:last-child{border:none}
+.pop-btn{
+  display:block;width:100%;padding:8px;border-radius:var(--radius-sm);
+  background:var(--red);color:white;font-size:11.5px;font-weight:700;
+  border:none;cursor:pointer;letter-spacing:.2px;transition:.12s;
+}
+.pop-btn:hover{background:#c1121f}
+
+/* ── MAP OVERLAYS ── */
+#map-legend{
+  position:absolute;bottom:20px;left:12px;z-index:800;
+  background:var(--white);border:1.5px solid var(--border);border-radius:var(--radius-lg);
+  padding:12px 14px;font-size:11px;
+}
+#map-legend h4{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--text-ter);margin-bottom:8px}
+.leg-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;color:var(--text-sec)}
+.leg-row svg{width:14px;height:14px;flex-shrink:0}
+.leg-row:last-child{margin-bottom:0}
+
+#ipr-legend{
+  position:absolute;bottom:20px;right:12px;z-index:800;
+  background:var(--white);border:1.5px solid var(--border);border-radius:var(--radius-lg);
+  padding:12px 14px;min-width:140px;
+}
+#ipr-legend h4{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--text-ter);margin-bottom:8px}
+.ipr-grad{height:8px;border-radius:4px;
+  background:linear-gradient(90deg,#93C5FD,#7C3AED,#E63946);margin-bottom:4px}
+.ipr-grad-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--text-ter)}
+.ipr-size-row{display:flex;align-items:flex-end;gap:6px;margin-top:10px}
+.ipr-s{border-radius:50%;background:var(--red);flex-shrink:0}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-container{background:#EEF2F5}
+.leaflet-control-zoom a{
+  background:var(--white) !important;border:1.5px solid var(--border) !important;
+  color:var(--text-sec) !important;font-size:16px !important;
+  width:30px !important;height:30px !important;line-height:28px !important;
+}
+.leaflet-control-zoom a:hover{background:var(--bg) !important;color:var(--red) !important}
+.leaflet-bar{border:none !important;box-shadow:none !important}
+.leaflet-bar a{border-bottom:1px solid var(--border) !important}
+.leaflet-bar a:last-child{border-bottom:none !important}
+.leaflet-control-layers{
+  background:var(--white) !important;border:1.5px solid var(--border) !important;
+  border-radius:var(--radius-lg) !important;box-shadow:none !important;font-size:11.5px !important;
+}
+.leaflet-control-layers-expanded{padding:10px 14px !important}
+.leaflet-control-layers label{color:var(--text-sec) !important;margin-bottom:5px !important;cursor:pointer}
+.leaflet-control-layers label:hover{color:var(--red) !important}
+
+</style>
+</head>
+<body>
+
+<!-- ══ TOP BAR ══ -->
+<div id="topbar">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 21.6C12 21.6 2 14.4 2 8a5 5 0 0 1 10 0 5 5 0 0 1 10 0c0 6.4-10 13.6-10 13.6z"/></svg>
+    </div>
+    <div>
+      <div class="brand-name">Madrid <span>Love</span> Map</div>
+      <div class="brand-sub">Clustering de viajeros · Índice de Potencial Romántico</div>
+    </div>
+  </div>
+  <div class="topbar-stats">
+    <div class="ts-item"><span class="ts-num" id="s-vis">29</span><span class="ts-lbl">lugares</span></div>
+    <div class="ts-div"></div>
+    <div class="ts-item"><span class="ts-num">80+</span><span class="ts-lbl">países</span></div>
+    <div class="ts-div"></div>
+    <div class="ts-item"><span class="ts-num">4</span><span class="ts-lbl">clusters</span></div>
+    <div class="ts-div"></div>
+    <div class="ts-item"><span class="ts-num">K-Means</span><span class="ts-lbl">OpenFlights + EGATUR</span></div>
+  </div>
+</div>
+
+<!-- ══ BODY ══ -->
+<div id="body">
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div id="map-legend"></div>
+    <div id="ipr-legend">
+      <h4>Escala IPR ❤</h4>
+      <div class="ipr-grad"></div>
+      <div class="ipr-grad-lbl"><span>Bajo</span><span>50</span><span>Alto</span></div>
+      <div class="ipr-size-row">
+        <div class="ipr-s" style="width:14px;height:14px"></div>
+        <div class="ipr-s" style="width:20px;height:20px"></div>
+        <div class="ipr-s" style="width:28px;height:28px"></div>
+        <span style="font-size:10px;color:var(--text-ter);margin-left:2px">Tamaño = IPR</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SIDEBAR ══ -->
+  <div id="sidebar">
+    <div class="tabs">
+      <button class="tab on" id="t-filtros" onclick="goTab('filtros')">Filtros</button>
+      <button class="tab"    id="t-ranking" onclick="goTab('ranking')">Ranking</button>
+      <button class="tab"    id="t-detalle" onclick="goTab('detalle')">Detalle</button>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="pane" id="p-filtros">
+      <div class="filter-label">Categoría</div>
+      <div class="pills" id="cat-pills"></div>
+
+      <div class="filter-label">Cluster de viajero</div>
+      <div class="pills" id="cl-pills"></div>
+
+      <div class="filter-label">Horario</div>
+      <div class="pills" id="hor-pills"></div>
+
+      <div class="filter-label">Nivel adquisitivo</div>
+      <div class="pills" id="niv-pills"></div>
+
+      <div class="filter-label">IPR mínimo: <span id="ipr-val" style="color:var(--red);font-weight:700">0</span></div>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="100" value="0" id="ipr-range" oninput="onSlider(this)">
+        <div class="slider-ends"><span>0</span><span>100</span></div>
+      </div>
+    </div>
+
+    <!-- RANKING -->
+    <div class="pane" id="p-ranking" style="display:none">
+      <div id="rank-list"></div>
+    </div>
+
+    <!-- DETALLE -->
+    <div class="pane" id="p-detalle" style="display:none">
+      <div class="no-sel" id="no-sel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <p>Haz clic en un marcador del mapa o en un elemento del ranking para ver el detalle completo.</p>
+      </div>
+      <div id="det-body"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  ICONOGRAFÍA SVG flat por categoría (Actualizados)
+// ══════════════════════════════════════════════
+const ICONS = {
+  museo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 9h20L12 2zm0 2.6L16.4 8H7.6L12 4.6zM4 10v9h2v-9H4zm6 0v9h2v-9h-2zm6 0v9h2v-9h-2zM2 20v2h20v-2H2z"/></svg>`,
+  parque: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 12h3v8h10v-8h3L12 2z"/></svg>`,
+  bar: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 5V3H3v2l8 9v5H6v2h12v-2h-5v-5l8-9zM7.43 7L5.66 5h12.69l-1.78 2H7.43z"/></svg>`,
+  discoteca: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`,
+  mercado_gastro: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>`,
+  cafe_cultural: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/></svg>`,
+  deporte_urbano: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/></svg>`,
+};
+
+// ══════════════════════════════════════════════
+//  PALETA por categoría
+// ══════════════════════════════════════════════
+const CAT = {
+  museo:          { color:'#2563EB', bg:'#EFF6FF', label:'Museo' },
+  parque:         { color:'#16A34A', bg:'#F0FDF4', label:'Parque' },
+  bar:            { color:'#D97706', bg:'#FFFBEB', label:'Bar / Copas' },
+  discoteca:      { color:'#E63946', bg:'#FEE9EA', label:'Discoteca' },
+  mercado_gastro: { color:'#DB2777', bg:'#FDF2F8', label:'Mercado Gastro' },
+  cafe_cultural:  { color:'#0D9488', bg:'#F0FDFA', label:'Café Cultural' },
+  deporte_urbano: { color:'#7C3AED', bg:'#F5F3FF', label:'Deporte Urbano' },
+};
+
+const CLUSTERS = [
+  { id:0, nombre:'Latinoamérica Economy',  color:'#E63946', bg:'#FEE9EA', desc:'Colombia, Argentina · Economy · Gasto bajo-medio' },
+  { id:1, nombre:'Europeo Premium',        color:'#2563EB', bg:'#EFF6FF', desc:'Alemania, UK, Francia · Business/First · Gasto alto' },
+  { id:2, nombre:'Global First/Business',  color:'#16A34A', bg:'#F0FDF4', desc:'EE.UU., UK, Japón · First class · Gasto premium' },
+  { id:3, nombre:'Europa del Este LC',     color:'#D97706', bg:'#FFFBEB', desc:'Rumanía, Bulgaria · Low-cost · Gasto muy bajo' },
+];
+
+// ══════════════════════════════════════════════
+//  DATOS (del notebook Madrid Love Map)
+// ══════════════════════════════════════════════
+const PLACES = [
+  { nombre:"Museo del Prado",           cat:"museo",          barrio:"Retiro",     lat:40.4138,lon:-3.6922, ipr:68.4,pct_solteros:34.5,edad_media:36.2,pct_jovenes:41.8,gasto_medio:187.3,n_origenes:62,sociabilidad:2,horario:"dia",nivel:"medio_alto",top_paises:{"Alemania":145,"Reino Unido":132,"Francia":98,"EE.UU.":87,"Italia":71},clase_dist:{economy:66.2,business:28.4,first:5.4},edad_dist:{"18-25":"14.2%","26-35":"27.6%","36-50":"38.4%","50+":"19.8%"},cluster_dom:1 },
+  { nombre:"Museo Reina Sofía",         cat:"museo",          barrio:"Centro",     lat:40.4083,lon:-3.6940, ipr:65.7,pct_solteros:36.1,edad_media:32.8,pct_jovenes:49.3,gasto_medio:142.1,n_origenes:58,sociabilidad:2,horario:"dia",nivel:"medio",top_paises:{"Francia":118,"Argentina":95,"Alemania":89,"Reino Unido":82,"Colombia":64},clase_dist:{economy:74.8,business:22.1,first:3.1},edad_dist:{"18-25":"22.1%","26-35":"27.2%","36-50":"32.4%","50+":"18.3%"},cluster_dom:0 },
+  { nombre:"Museo Thyssen-Bornemisza",  cat:"museo",          barrio:"Retiro",     lat:40.4160,lon:-3.6944, ipr:66.9,pct_solteros:33.8,edad_media:38.1,pct_jovenes:37.2,gasto_medio:218.6,n_origenes:54,sociabilidad:2,horario:"dia",nivel:"medio_alto",top_paises:{"Reino Unido":127,"Alemania":118,"EE.UU.":94,"Países Bajos":78,"Francia":67},clase_dist:{economy:55.4,business:36.8,first:7.8},edad_dist:{"18-25":"11.4%","26-35":"25.8%","36-50":"41.2%","50+":"21.6%"},cluster_dom:1 },
+  { nombre:"CaixaForum Madrid",         cat:"museo",          barrio:"Arganzuela", lat:40.4082,lon:-3.6930, ipr:67.2,pct_solteros:37.4,edad_media:31.4,pct_jovenes:50.1,gasto_medio:138.4,n_origenes:49,sociabilidad:3,horario:"dia",nivel:"medio",top_paises:{"Francia":104,"Alemania":88,"Argentina":76,"Colombia":65,"Italia":58},clase_dist:{economy:71.2,business:24.8,first:4.0},edad_dist:{"18-25":"24.3%","26-35":"25.8%","36-50":"32.8%","50+":"17.1%"},cluster_dom:0 },
+  { nombre:"Círculo de Bellas Artes",   cat:"museo",          barrio:"Centro",     lat:40.4183,lon:-3.6993, ipr:72.8,pct_solteros:39.2,edad_media:33.1,pct_jovenes:48.6,gasto_medio:151.3,n_origenes:55,sociabilidad:4,horario:"dia",nivel:"medio",top_paises:{"Francia":112,"Argentina":98,"Alemania":84,"Colombia":72,"Italia":61},clase_dist:{economy:68.4,business:27.6,first:4.0},edad_dist:{"18-25":"20.4%","26-35":"28.2%","36-50":"34.6%","50+":"16.8%"},cluster_dom:0 },
+  { nombre:"Parque del Retiro",         cat:"parque",         barrio:"Retiro",     lat:40.4153,lon:-3.6845, ipr:74.1,pct_solteros:38.7,edad_media:30.8,pct_jovenes:52.4,gasto_medio:112.8,n_origenes:71,sociabilidad:4,horario:"dia",nivel:"bajo",top_paises:{"Francia":134,"Alemania":128,"Argentina":112,"Colombia":98,"Reino Unido":91},clase_dist:{economy:81.4,business:16.2,first:2.4},edad_dist:{"18-25":"26.8%","26-35":"25.6%","36-50":"30.2%","50+":"17.4%"},cluster_dom:0 },
+  { nombre:"Madrid Río",                cat:"parque",         barrio:"Arganzuela", lat:40.4002,lon:-3.7240, ipr:72.3,pct_solteros:37.8,edad_media:29.4,pct_jovenes:55.8,gasto_medio:98.4,n_origenes:52,sociabilidad:4,horario:"dia",nivel:"bajo",top_paises:{"Colombia":108,"Argentina":96,"Alemania":84,"Francia":78,"Rumanía":62},clase_dist:{economy:86.2,business:12.4,first:1.4},edad_dist:{"18-25":"30.4%","26-35":"25.4%","36-50":"28.8%","50+":"15.4%"},cluster_dom:3 },
+  { nombre:"Casa de Campo",             cat:"parque",         barrio:"Moncloa",    lat:40.4190,lon:-3.7490, ipr:69.8,pct_solteros:36.4,edad_media:33.2,pct_jovenes:48.2,gasto_medio:94.6,n_origenes:44,sociabilidad:3,horario:"dia",nivel:"bajo",top_paises:{"Rumanía":92,"Colombia":86,"Argentina":74,"Bulgaria":58,"Francia":52},clase_dist:{economy:89.4,business:9.8,first:0.8},edad_dist:{"18-25":"24.6%","26-35":"23.6%","36-50":"32.4%","50+":"19.4%"},cluster_dom:3 },
+  { nombre:"Bares de Malasaña",         cat:"bar",            barrio:"Malasaña",   lat:40.4260,lon:-3.7060, ipr:83.7,pct_solteros:44.8,edad_media:26.8,pct_jovenes:68.4,gasto_medio:96.2,n_origenes:58,sociabilidad:5,horario:"noche",nivel:"bajo_medio",top_paises:{"Colombia":142,"Argentina":128,"Rumanía":96,"Francia":87,"Alemania":74},clase_dist:{economy:91.8,business:7.4,first:0.8},edad_dist:{"18-25":"42.4%","26-35":"26.0%","36-50":"22.4%","50+":"9.2%"},cluster_dom:0 },
+  { nombre:"Bares de La Latina",        cat:"bar",            barrio:"Centro",     lat:40.4130,lon:-3.7090, ipr:79.4,pct_solteros:42.1,edad_media:28.4,pct_jovenes:61.8,gasto_medio:114.6,n_origenes:64,sociabilidad:5,horario:"noche",nivel:"bajo_medio",top_paises:{"Francia":118,"Argentina":104,"Alemania":92,"Colombia":88,"Italia":76},clase_dist:{economy:82.4,business:15.8,first:1.8},edad_dist:{"18-25":"34.8%","26-35":"27.0%","36-50":"26.4%","50+":"11.8%"},cluster_dom:0 },
+  { nombre:"Chueca — zona de bares",    cat:"bar",            barrio:"Centro",     lat:40.4230,lon:-3.6990, ipr:81.2,pct_solteros:48.4,edad_media:27.6,pct_jovenes:65.2,gasto_medio:118.4,n_origenes:68,sociabilidad:5,horario:"noche",nivel:"bajo_medio",top_paises:{"Alemania":128,"Reino Unido":114,"Francia":102,"EE.UU.":88,"Países Bajos":74},clase_dist:{economy:76.4,business:20.8,first:2.8},edad_dist:{"18-25":"38.4%","26-35":"26.8%","36-50":"24.2%","50+":"10.6%"},cluster_dom:1 },
+  { nombre:"Azotea Círculo BB.AA.",     cat:"bar",            barrio:"Centro",     lat:40.4184,lon:-3.6994, ipr:77.6,pct_solteros:40.2,edad_media:30.8,pct_jovenes:56.4,gasto_medio:152.8,n_origenes:61,sociabilidad:4,horario:"noche",nivel:"medio",top_paises:{"Francia":122,"Alemania":108,"Reino Unido":94,"Argentina":82,"EE.UU.":68},clase_dist:{economy:62.4,business:31.8,first:5.8},edad_dist:{"18-25":"28.4%","26-35":"28.0%","36-50":"30.8%","50+":"12.8%"},cluster_dom:1 },
+  { nombre:"Rooftop VP Plaza España",   cat:"bar",            barrio:"Centro",     lat:40.4230,lon:-3.7120, ipr:75.8,pct_solteros:38.8,edad_media:32.4,pct_jovenes:52.8,gasto_medio:198.4,n_origenes:58,sociabilidad:4,horario:"noche",nivel:"medio_alto",top_paises:{"EE.UU.":114,"Reino Unido":108,"Alemania":92,"Francia":84,"Japón":62},clase_dist:{economy:44.8,business:43.2,first:12.0},edad_dist:{"18-25":"22.4%","26-35":"30.4%","36-50":"34.8%","50+":"12.4%"},cluster_dom:2 },
+  { nombre:"Lavapiés alternativo",      cat:"bar",            barrio:"Centro",     lat:40.4070,lon:-3.7010, ipr:80.4,pct_solteros:46.2,edad_media:27.2,pct_jovenes:66.8,gasto_medio:88.4,n_origenes:54,sociabilidad:5,horario:"noche",nivel:"bajo",top_paises:{"Rumanía":118,"Colombia":102,"Bulgaria":88,"Argentina":78,"Francia":64},clase_dist:{economy:93.4,business:6.0,first:0.6},edad_dist:{"18-25":"42.8%","26-35":"24.0%","36-50":"22.4%","50+":"10.8%"},cluster_dom:3 },
+  { nombre:"Kapital Madrid",            cat:"discoteca",      barrio:"Retiro",     lat:40.4105,lon:-3.6878, ipr:91.4,pct_solteros:52.4,edad_media:24.2,pct_jovenes:76.4,gasto_medio:96.8,n_origenes:66,sociabilidad:5,horario:"noche",nivel:"bajo_medio",top_paises:{"Colombia":164,"Argentina":148,"Rumanía":112,"Francia":94,"Alemania":82},clase_dist:{economy:92.4,business:7.0,first:0.6},edad_dist:{"18-25":"52.4%","26-35":"24.0%","36-50":"17.4%","50+":"6.2%"},cluster_dom:0 },
+  { nombre:"Teatro Barceló",            cat:"discoteca",      barrio:"Malasaña",   lat:40.4310,lon:-3.7000, ipr:88.6,pct_solteros:50.2,edad_media:24.8,pct_jovenes:74.2,gasto_medio:92.4,n_origenes:58,sociabilidad:5,horario:"noche",nivel:"bajo_medio",top_paises:{"Colombia":152,"Argentina":136,"Rumanía":104,"Francia":88,"Alemania":76},clase_dist:{economy:91.8,business:7.4,first:0.8},edad_dist:{"18-25":"50.2%","26-35":"24.0%","36-50":"18.4%","50+":"7.4%"},cluster_dom:0 },
+  { nombre:"Joy Eslava",                cat:"discoteca",      barrio:"Centro",     lat:40.4188,lon:-3.7055, ipr:87.2,pct_solteros:49.8,edad_media:25.1,pct_jovenes:72.8,gasto_medio:91.2,n_origenes:54,sociabilidad:5,horario:"noche",nivel:"bajo_medio",top_paises:{"Colombia":148,"Argentina":128,"Rumanía":98,"Bulgaria":78,"Francia":72},clase_dist:{economy:92.8,business:6.6,first:0.6},edad_dist:{"18-25":"48.8%","26-35":"24.0%","36-50":"19.8%","50+":"7.4%"},cluster_dom:0 },
+  { nombre:"Shoko Madrid",             cat:"discoteca",      barrio:"Centro",     lat:40.4098,lon:-3.6962, ipr:84.8,pct_solteros:47.4,edad_media:26.8,pct_jovenes:69.4,gasto_medio:124.6,n_origenes:62,sociabilidad:5,horario:"noche",nivel:"medio",top_paises:{"EE.UU.":128,"Reino Unido":112,"Alemania":96,"Francia":84,"Canadá":68},clase_dist:{economy:62.4,business:30.8,first:6.8},edad_dist:{"18-25":"42.4%","26-35":"27.0%","36-50":"22.4%","50+":"8.2%"},cluster_dom:2 },
+  { nombre:"Mercado de San Miguel",    cat:"mercado_gastro", barrio:"Centro",     lat:40.4153,lon:-3.7088, ipr:73.4,pct_solteros:38.4,edad_media:32.4,pct_jovenes:50.8,gasto_medio:162.4,n_origenes:72,sociabilidad:4,horario:"dia",nivel:"medio",top_paises:{"EE.UU.":138,"Francia":124,"Alemania":112,"Reino Unido":98,"Argentina":86},clase_dist:{economy:60.4,business:33.4,first:6.2},edad_dist:{"18-25":"24.4%","26-35":"26.4%","36-50":"34.4%","50+":"14.8%"},cluster_dom:2 },
+  { nombre:"Mercado de San Ildefonso", cat:"mercado_gastro", barrio:"Malasaña",   lat:40.4255,lon:-3.7035, ipr:76.8,pct_solteros:40.8,edad_media:29.8,pct_jovenes:57.4,gasto_medio:138.4,n_origenes:64,sociabilidad:5,horario:"dia",nivel:"medio",top_paises:{"Francia":118,"Alemania":104,"Argentina":92,"Reino Unido":84,"Colombia":76},clase_dist:{economy:68.8,business:26.8,first:4.4},edad_dist:{"18-25":"30.8%","26-35":"26.6%","36-50":"30.2%","50+":"12.4%"},cluster_dom:0 },
+  { nombre:"Platea Madrid",            cat:"mercado_gastro", barrio:"Salamanca",  lat:40.4298,lon:-3.6872, ipr:70.8,pct_solteros:35.4,edad_media:35.8,pct_jovenes:43.8,gasto_medio:264.8,n_origenes:56,sociabilidad:4,horario:"dia",nivel:"alto",top_paises:{"EE.UU.":124,"Reino Unido":116,"Alemania":108,"Japón":84,"Francia":76},clase_dist:{economy:38.4,business:46.4,first:15.2},edad_dist:{"18-25":"16.8%","26-35":"27.0%","36-50":"38.4%","50+":"17.8%"},cluster_dom:2 },
+  { nombre:"Mercado de la Paz",        cat:"mercado_gastro", barrio:"Salamanca",  lat:40.4304,lon:-3.6810, ipr:66.4,pct_solteros:34.8,edad_media:37.8,pct_jovenes:38.4,gasto_medio:214.6,n_origenes:48,sociabilidad:3,horario:"dia",nivel:"medio_alto",top_paises:{"Reino Unido":112,"Alemania":104,"EE.UU.":94,"Francia":82,"Países Bajos":68},clase_dist:{economy:50.4,business:40.8,first:8.8},edad_dist:{"18-25":"14.4%","26-35":"24.0%","36-50":"42.4%","50+":"19.2%"},cluster_dom:1 },
+  { nombre:"Café Comercial",           cat:"cafe_cultural",  barrio:"Malasaña",   lat:40.4273,lon:-3.7025, ipr:75.2,pct_solteros:41.8,edad_media:30.4,pct_jovenes:56.8,gasto_medio:112.4,n_origenes:52,sociabilidad:4,horario:"dia",nivel:"bajo_medio",top_paises:{"Francia":104,"Argentina":94,"Alemania":82,"Colombia":74,"Italia":62},clase_dist:{economy:76.4,business:20.8,first:2.8},edad_dist:{"18-25":"28.4%","26-35":"28.4%","36-50":"30.4%","50+":"12.8%"},cluster_dom:0 },
+  { nombre:"La Bicicleta Café",        cat:"cafe_cultural",  barrio:"Malasaña",   lat:40.4262,lon:-3.7068, ipr:74.8,pct_solteros:43.4,edad_media:28.6,pct_jovenes:60.4,gasto_medio:98.6,n_origenes:48,sociabilidad:4,horario:"dia",nivel:"bajo_medio",top_paises:{"Francia":98,"Argentina":88,"Alemania":74,"Colombia":68,"Italia":56},clase_dist:{economy:80.4,business:17.8,first:1.8},edad_dist:{"18-25":"34.4%","26-35":"26.0%","36-50":"28.0%","50+":"11.6%"},cluster_dom:0 },
+  { nombre:"Cafés de Lavapiés",        cat:"cafe_cultural",  barrio:"Centro",     lat:40.4072,lon:-3.7022, ipr:73.6,pct_solteros:44.2,edad_media:27.8,pct_jovenes:62.4,gasto_medio:88.8,n_origenes:46,sociabilidad:4,horario:"dia",nivel:"bajo",top_paises:{"Rumanía":104,"Colombia":92,"Bulgaria":78,"Argentina":68,"Francia":58},clase_dist:{economy:88.4,business:10.4,first:1.2},edad_dist:{"18-25":"36.8%","26-35":"25.6%","36-50":"26.4%","50+":"11.2%"},cluster_dom:3 },
+  { nombre:"Running en el Retiro",     cat:"deporte_urbano", barrio:"Retiro",     lat:40.4160,lon:-3.6848, ipr:71.4,pct_solteros:38.4,edad_media:31.8,pct_jovenes:54.4,gasto_medio:148.4,n_origenes:56,sociabilidad:4,horario:"dia",nivel:"medio",top_paises:{"Alemania":114,"Reino Unido":102,"Francia":88,"EE.UU.":76,"Suecia":64},clase_dist:{economy:62.4,business:31.4,first:6.2},edad_dist:{"18-25":"26.4%","26-35":"28.0%","36-50":"32.8%","50+":"12.8%"},cluster_dom:1 },
+  { nombre:"CrossFit Malasaña",        cat:"deporte_urbano", barrio:"Malasaña",   lat:40.4268,lon:-3.7050, ipr:73.8,pct_solteros:42.4,edad_media:29.6,pct_jovenes:58.8,gasto_medio:154.8,n_origenes:52,sociabilidad:5,horario:"dia",nivel:"medio",top_paises:{"EE.UU.":108,"Reino Unido":96,"Alemania":84,"Francia":72,"Australia":58},clase_dist:{economy:58.4,business:33.8,first:7.8},edad_dist:{"18-25":"30.4%","26-35":"28.4%","36-50":"30.4%","50+":"10.8%"},cluster_dom:1 },
+  { nombre:"Palacio de Comunicaciones",cat:"museo",          barrio:"Centro",     lat:40.4195,lon:-3.6925, ipr:64.2,pct_solteros:33.1,edad_media:36.8,pct_jovenes:40.2,gasto_medio:198.2,n_origenes:51,sociabilidad:3,horario:"dia",nivel:"medio_alto",top_paises:{"Alemania":108,"Francia":96,"Reino Unido":88,"Italia":72,"Japón":60},clase_dist:{economy:52.4,business:38.6,first:9.0},edad_dist:{"18-25":"14.4%","26-35":"25.8%","36-50":"40.2%","50+":"19.6%"},cluster_dom:1 },
+];
+
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+let activeCats    = new Set(Object.keys(CAT));
+let activeClusters= new Set([0,1,2,3]);
+let activeHorarios= new Set(['dia','noche']);
+let activeNiveles = new Set(['bajo','bajo_medio','medio','medio_alto','alto']);
+let minIPR = 0;
+let selName = null;
+let leafletMarkers = {};
+let map;
+
+// ══════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════
+function iprColor(ipr) {
+  // blue(low) → purple(mid) → red(high)
+  if (ipr < 50) {
+    const t = ipr / 50;
+    const r = Math.round(37 + t * (124-37));
+    const g = Math.round(99 + t * (58-99));
+    const b = Math.round(235 + t * (237-235));
+    return `rgb(${r},${g},${b})`;
+  } else {
+    const t = (ipr - 50) / 50;
+    const r = Math.round(124 + t * (230-124));
+    const g = Math.round(58  + t * (57-58));
+    const b = Math.round(237 + t * (70-237));
+    return `rgb(${r},${g},${b})`;
+  }
+}
+function markerR(ipr) { return Math.round(11 + ipr * 0.17); }
+
+function isVisible(p) {
+  return activeCats.has(p.cat)
+      && activeClusters.has(p.cluster_dom)
+      && activeHorarios.has(p.horario)
+      && activeNiveles.has(p.nivel)
+      && p.ipr >= minIPR;
+}
+
+// ══════════════════════════════════════════════
+//  MAP INIT
+// ══════════════════════════════════════════════
+function initMap() {
+  map = L.map('map', { center:[40.416,-3.703], zoom:14, zoomControl:true, zoomControlOptions:{position:'topleft'} });
+  
+  const baseLayers = {
+    "Calles (CartoDB)": L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      { attribution:'&copy; OSM &copy; CARTO', subdomains:'abcd', maxZoom:19 }),
+    "Suave (CartoDB)": L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+      { attribution:'&copy; OSM &copy; CARTO', subdomains:'abcd', maxZoom:19 }),
+    "Satélite (Esri)": L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { attribution:'&copy; Esri', maxZoom:18 }),
+    "OSM Estándar": L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { attribution:'&copy; OpenStreetMap contributors', maxZoom:19 }),
+  };
+  
+  baseLayers["Calles (CartoDB)"].addTo(map);
+  L.control.layers(baseLayers, null, { position:'topright', collapsed:true }).addTo(map);
+  
+  PLACES.forEach(addMarker);
+  buildFilters();
+  buildRanking();
+  buildLegend();
+
+  // FIX: Forzar al mapa a recalcular su tamaño para que los mosaicos grises carguen
+  setTimeout(() => { map.invalidateSize(); }, 300);
+}
+
+// ══════════════════════════════════════════════
+//  MARKERS  (flat circle with category icon)
+// ══════════════════════════════════════════════
+function addMarker(p) {
+  const r   = markerR(p.ipr);
+  const sz  = r * 2 + 4;
+  const col = iprColor(p.ipr);
+  const cc  = CAT[p.cat];
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="
+        width:${sz}px;height:${sz}px;border-radius:50%;
+        background:${col};border:2.5px solid white;
+        box-shadow:0 1px 6px rgba(0,0,0,.18);
+        display:flex;align-items:center;justify-content:center;
+        cursor:pointer;transition:transform .12s;color:white;
+      "
+      onmouseover="this.style.transform='scale(1.15)'"
+      onmouseout="this.style.transform='scale(1)'"
+    >
+      <svg style="width:${Math.round(sz*.42)}px;height:${Math.round(sz*.42)}px;fill:white;flex-shrink:0"
+           viewBox="0 0 24 24">${ICONS[p.cat].match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]}</svg>
+    </div>`,
+    iconSize:   [sz, sz],
+    iconAnchor: [sz/2, sz/2],
+  });
+
+  const m = L.marker([p.lat, p.lon], { icon }).addTo(map);
+  m.bindPopup(makePopup(p), { maxWidth:240, minWidth:220 });
+  m.on('click', () => { openDetail(p); });
+  leafletMarkers[p.nombre] = { m, p };
+}
+
+// ══════════════════════════════════════════════
+//  POPUP
+// ══════════════════════════════════════════════
+function makePopup(p) {
+  const cc = CAT[p.cat];
+  const cl = CLUSTERS[p.cluster_dom];
+  return `<div class="pop">
+    <div class="pop-name">${p.nombre}</div>
+    <div class="pop-tag" style="background:${cc.bg};color:${cc.color}">
+      <svg viewBox="0 0 24 24" fill="currentColor" style="width:11px;height:11px">${ICONS[p.cat].match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]}</svg>
+      ${cc.label} &middot; ${p.barrio}
+    </div>
+    <div class="pop-ipr-row">
+      <span class="pop-ipr-num">${p.ipr}</span>
+      <span class="pop-ipr-lbl">IPR ❤</span>
+    </div>
+    <table class="pop-table">
+      <tr><td>Solteros</td><td>${p.pct_solteros}%</td></tr>
+      <tr><td>Edad media</td><td>${p.edad_media} años</td></tr>
+      <tr><td>Jóvenes 18–35</td><td>${p.pct_jovenes}%</td></tr>
+      <tr><td>Gasto / día</td><td>${p.gasto_medio} €</td></tr>
+      <tr><td>Cluster</td><td><span style="color:${cl.color};font-weight:700">${cl.nombre}</span></td></tr>
+    </table>
+    <button class="pop-btn" onclick="openDetail(PLACES.find(x=>x.nombre==='${p.nombre.replace(/'/g,"\'")}'));goTab('detalle')">
+      Ver análisis completo →
+    </button>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════
+//  FILTER BUILD
+// ══════════════════════════════════════════════
+function pill(label, iconSvg, color, bg, active, onclick) {
+  const el = document.createElement('span');
+  el.className = 'pill' + (active?' on':'');
+  el.style.color = color;
+  if (active) { el.style.background = bg; el.style.borderColor = color; }
+  el.innerHTML = iconSvg
+    ? `<svg viewBox="0 0 24 24" fill="currentColor">${iconSvg.match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]}</svg>${label}`
+    : `<span class="pill-dot" style="background:${color}"></span>${label}`;
+  el.onclick = () => {
+    onclick(el);
+    applyFilters();
+  };
+  return el;
+}
+
+function buildFilters() {
+  // Categories
+  const cp = document.getElementById('cat-pills');
+  Object.entries(CAT).forEach(([k,v]) => {
+    cp.appendChild(pill(v.label, ICONS[k], v.color, v.bg, true, el => {
+      el.classList.toggle('on');
+      const on = el.classList.contains('on');
+      el.style.background = on ? v.bg : '';
+      el.style.borderColor = on ? v.color : '';
+      if(on) activeCats.add(k); else activeCats.delete(k);
+    }));
+  });
+
+  // Clusters
+  const clp = document.getElementById('cl-pills');
+  CLUSTERS.forEach(cl => {
+    clp.appendChild(pill(`C${cl.id}: ${cl.nombre}`, null, cl.color, cl.bg, true, el => {
+      el.classList.toggle('on');
+      const on = el.classList.contains('on');
+      el.style.background = on ? cl.bg : '';
+      el.style.borderColor = on ? cl.color : '';
+      if(on) activeClusters.add(cl.id); else activeClusters.delete(cl.id);
+    }));
+  });
+
+  // Horario
+  const hp = document.getElementById('hor-pills');
+  [['dia','#F59E0B','#FFFBEB','☀ Día'],['noche','#6366F1','#EEF2FF','☽ Noche']].forEach(([k,c,bg,l]) => {
+    hp.appendChild(pill(l, null, c, bg, true, el => {
+      el.classList.toggle('on');
+      const on = el.classList.contains('on');
+      el.style.background = on ? bg : '';
+      el.style.borderColor = on ? c : '';
+      if(on) activeHorarios.add(k); else activeHorarios.delete(k);
+    }));
+  });
+
+  // Nivel
+  const np = document.getElementById('niv-pills');
+  [['bajo','Bajo','#6B7280','#F3F4F6'],['bajo_medio','Bajo-Medio','#D97706','#FFFBEB'],['medio','Medio','#2563EB','#EFF6FF'],['medio_alto','Medio-Alto','#7C3AED','#F5F3FF'],['alto','Alto','#16A34A','#F0FDF4']].forEach(([k,l,c,bg]) => {
+    np.appendChild(pill(l, null, c, bg, true, el => {
+      el.classList.toggle('on');
+      const on = el.classList.contains('on');
+      el.style.background = on ? bg : '';
+      el.style.borderColor = on ? c : '';
+      if(on) activeNiveles.add(k); else activeNiveles.delete(k);
+    }));
+  });
+}
+
+function onSlider(el) {
+  minIPR = +el.value;
+  document.getElementById('ipr-val').textContent = minIPR;
+  applyFilters();
+}
+
+function applyFilters() {
+  let n = 0;
+  PLACES.forEach(p => {
+    const { m } = leafletMarkers[p.nombre];
+    if (isVisible(p)) { m.addTo(map); n++; } else { map.removeLayer(m); }
+  });
+  document.getElementById('s-vis').textContent = n;
+  buildRanking();
+}
+
+// ══════════════════════════════════════════════
+//  RANKING
+// ══════════════════════════════════════════════
+function buildRanking() {
+  const list = document.getElementById('rank-list');
+  list.innerHTML = '';
+  const sorted = PLACES.filter(isVisible).sort((a,b) => b.ipr - a.ipr);
+  
+  sorted.forEach((p, i) => {
+    const cc = CAT[p.cat];
+    const d = document.createElement('div');
+    d.className = 'rank-item' + (selName===p.nombre?' sel':'');
+    d.innerHTML = `
+      <div class="ri-row">
+        <div class="ri-name">${i+1}. ${p.nombre}</div>
+        <div class="ri-ipr">${p.ipr}</div>
+      </div>
+      <div class="ri-bar-bg"><div class="ri-bar" style="width:${p.ipr}%"></div></div>
+      <div class="ri-meta">
+        <span class="ri-tag" style="background:${cc.bg};color:${cc.color}">
+          <svg viewBox="0 0 24 24" fill="currentColor">${ICONS[p.cat].match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]}</svg>
+          ${cc.label}
+        </span>
+        <span class="ri-tag" style="background:#F3F4F6;color:#6B7280">
+          ${p.pct_solteros}% solteros
+        </span>
+        <span class="ri-tag" style="background:#F3F4F6;color:#6B7280">
+          ${p.barrio}
+        </span>
+      </div>`;
+    d.onclick = () => {
+      selName = p.nombre;
+      map.flyTo([p.lat, p.lon], 16, { animate:true, duration:.8 });
+      leafletMarkers[p.nombre].m.openPopup();
+      openDetail(p);
+      buildRanking();
+    };
+    list.appendChild(d);
+  });
+}
+
+// ══════════════════════════════════════════════
+//  DETAIL
+// ══════════════════════════════════════════════
+function openDetail(p) {
+  selName = p.nombre;
+  buildRanking();
+  goTab('detalle');
+  document.getElementById('no-sel').style.display = 'none';
+
+  const cc = CAT[p.cat];
+  const cl = CLUSTERS[p.cluster_dom];
+  const paises = Object.entries(p.top_paises).slice(0,5);
+  const maxP = Math.max(...paises.map(x=>x[1]));
+
+  document.getElementById('det-body').innerHTML = `
+    <div class="det-header">
+      <div class="det-title">${p.nombre}</div>
+      <span class="det-tag" style="background:${cc.bg};color:${cc.color}">
+        <svg viewBox="0 0 24 24" fill="currentColor">${ICONS[p.cat].match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]}</svg>
+        ${cc.label} &middot; ${p.barrio} &middot; ${p.horario==='dia'?'☀ Día':'☽ Noche'}
+      </span>
+    </div>
+
+    <div class="ipr-card">
+      <div class="ipr-num">${p.ipr}</div>
+      <div class="ipr-sub">Índice de Potencial Romántico ❤</div>
+      <div class="ipr-formula">IPR = 0.35·%Solteros + 0.25·Sociabilidad + 0.25·%Jóvenes + 0.15·Diversidad</div>
+    </div>
+
+    <div class="metrics">
+      <div class="met"><div class="met-val">${p.pct_solteros}%</div><div class="met-lbl">Solteros</div></div>
+      <div class="met"><div class="met-val">${p.pct_jovenes}%</div><div class="met-lbl">Jóvenes 18–35</div></div>
+      <div class="met"><div class="met-val">${p.edad_media}a</div><div class="met-lbl">Edad media</div></div>
+      <div class="met"><div class="met-val">${p.gasto_medio}€</div><div class="met-lbl">Gasto/día</div></div>
+      <div class="met"><div class="met-val">${p.n_origenes}</div><div class="met-lbl">Países</div></div>
+      <div class="met"><div class="met-val">${p.sociabilidad}/5</div><div class="met-lbl">Sociabilidad</div></div>
+    </div>
+
+    <div class="det-section">
+      <div class="det-section-title">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm-9 8a9 9 0 0 1 18 0H3z"/></svg>
+        Top 5 países de origen
+      </div>
+      ${paises.map(([n,v])=>`
+        <div class="bar-row">
+          <div class="bar-top"><span>${n}</span><span>${v}</span></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${(v/maxP*100).toFixed(0)}%;background:${cc.color}"></div></div>
+        </div>`).join('')}
+    </div>
+
+    <div class="det-section">
+      <div class="det-section-title">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9 7a3 3 0 1 1 6 0 3 3 0 0 1-6 0z"/></svg>
+        Clase de vuelo
+      </div>
+      <div class="clase-block">
+        <div class="clase-seg" style="width:${p.clase_dist.economy}%;background:#22C55E" title="Economy ${p.clase_dist.economy}%"></div>
+        <div class="clase-seg" style="width:${p.clase_dist.business}%;background:#3B82F6" title="Business ${p.clase_dist.business}%"></div>
+        <div class="clase-seg" style="width:${p.clase_dist.first}%;background:#F59E0B" title="First ${p.clase_dist.first}%"></div>
+      </div>
+      <div class="clase-legend">
+        <div class="cl-item"><div class="cl-dot" style="background:#22C55E"></div>Economy ${p.clase_dist.economy}%</div>
+        <div class="cl-item"><div class="cl-dot" style="background:#3B82F6"></div>Business ${p.clase_dist.business}%</div>
+        <div class="cl-item"><div class="cl-dot" style="background:#F59E0B"></div>First ${p.clase_dist.first}%</div>
+      </div>
+    </div>
+
+    <div class="det-section">
+      <div class="det-section-title">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4m8-4v4M3 10h18"/></svg>
+        Distribución por edad
+      </div>
+      ${Object.entries(p.edad_dist).map(([g,v])=>`
+        <div class="bar-row">
+          <div class="bar-top"><span>${g}</span><span>${v}</span></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${parseFloat(v)}%;background:#7C3AED"></div></div>
+        </div>`).join('')}
+    </div>
+
+    <div class="det-section">
+      <div class="det-section-title">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3"/><path d="M2 12h3m14 0h3M12 2v3m0 14v3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/></svg>
+        Cluster K-Means
+      </div>
+      <div class="cluster-card" style="border-color:${cl.color};background:${cl.bg}">
+        <div class="cl-name" style="color:${cl.color}">C${cl.id}: ${cl.nombre}</div>
+        <div class="cl-desc">${cl.desc}</div>
+      </div>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════════
+//  LEGEND
+// ══════════════════════════════════════════════
+function buildLegend() {
+  const div = document.getElementById('map-legend');
+  div.innerHTML = '<h4>Categoría</h4>' +
+    Object.entries(CAT).map(([k,v]) =>
+      `<div class="leg-row" style="color:${v.color}">
+        <svg viewBox="0 0 24 24" fill="currentColor">${ICONS[k].match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]}</svg>
+        ${v.label}
+       </div>`
+    ).join('');
+}
+
+// ══════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════
+function goTab(id) {
+  ['filtros','ranking','detalle'].forEach(t => {
+    document.getElementById('p-'+t).style.display  = t===id ? '' : 'none';
+    document.getElementById('t-'+t).classList.toggle('on', t===id);
+  });
+}
+
+window.addEventListener('DOMContentLoaded', initMap);
+</script>
+</body>
+</html>
